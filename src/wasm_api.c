@@ -44,4 +44,31 @@ char *bf_compile_cfg_dot(const char *source, bool optimise, bool label_blocks,
         return dot;
 }
 
+char *bf_compile_ir_and_cfg_dot(const char *source, bool optimise,
+                                bool label_cfg_blocks,
+                                bool include_instructions) {
+        struct program parsed = source_to_program(source);
+        LLVMModuleRef module = generate(&parsed, optimise, false);
+        char *ir = LLVMPrintModuleToString(module);
+        // Labelled blocks change the IR's block names and the IR half is
+        // never labelled, so a labelled graph needs a module of its own. The
+        // web demo labels only unoptimised graphs, where generating twice is
+        // cheap; an optimised module, the slow case, is built once.
+        if (label_cfg_blocks) {
+                dispose_module(module);
+                module = generate(&parsed, optimise, true);
+        }
+        char *dot = emit_cfg_dot(module, include_instructions);
+        size_t ir_len = strlen(ir);
+        size_t dot_len = strlen(dot);
+        char *out = malloc(ir_len + 1 + dot_len + 1);
+        memcpy(out, ir, ir_len + 1);
+        memcpy(out + ir_len + 1, dot, dot_len + 1);
+        LLVMDisposeMessage(ir);
+        free(dot);
+        dispose_module(module);
+        free(parsed.cmds);
+        return out;
+}
+
 void bf_free(char *ptr) { free(ptr); }

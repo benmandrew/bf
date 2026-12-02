@@ -26,6 +26,21 @@ char *bf_compile_ir(const char *source, bool optimise, bool label_blocks);
 char *bf_compile_cfg_dot(const char *source, bool optimise, bool label_blocks,
                          bool include_instructions);
 
+/// Compile bf source to both LLVM IR and the dot of its control-flow graph,
+/// parsing and optimising once. Equivalent to `bf_compile_ir(source,
+/// optimise, false)` followed by `bf_compile_cfg_dot(source, optimise,
+/// label_cfg_blocks, include_instructions)`.
+/// @param source Raw bf source; cleaned internally.
+/// @param optimise Run the LLVM optimisation pipeline.
+/// @param label_cfg_blocks Label the graph's blocks with their source spans.
+///        The IR is never labelled.
+/// @param include_instructions Include each block's instructions in the graph.
+/// @return One heap allocation holding the NUL-terminated IR immediately
+///         followed by the NUL-terminated dot; free with `bf_free`.
+char *bf_compile_ir_and_cfg_dot(const char *source, bool optimise,
+                                bool label_cfg_blocks,
+                                bool include_instructions);
+
 /// Free a string returned by the bf_compile_* functions.
 void bf_free(char *ptr);
 

@@ -3,8 +3,9 @@
 # Link bfc's compiler core to a WebAssembly module for the client-side web demo.
 #
 # The module exposes the same string-returning entry points the native binary
-# uses (see src/wasm_api.c): bf_compile_ir and bf_compile_cfg_dot. The browser
-# calls them directly, so the demo needs no server -- see PLAN.md.
+# uses (see src/wasm_api.c): bf_compile_ir and bf_compile_cfg_dot, plus
+# bf_compile_ir_and_cfg_dot, which the web worker calls to get both from one
+# compile. The browser calls them directly, so the demo needs no server.
 #
 # The LLVM libraries this links against come from build-wasm-deps.sh, which is
 # run automatically if its prefix is missing. Only the linking here is cheap;
@@ -49,8 +50,8 @@ echo "Linking $WASM_OUT/bfc.mjs"
 emcc -Oz -flto -fno-rtti -fno-exceptions \
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=node,web,worker \
     -sALLOW_MEMORY_GROWTH=1 -sGROWABLE_ARRAYBUFFERS=0 -sEXIT_RUNTIME=0 -sINVOKE_RUN=0 \
-    -sEXPORTED_FUNCTIONS=_bf_compile_ir,_bf_compile_cfg_dot,_bf_free,_malloc,_free \
-    -sEXPORTED_RUNTIME_METHODS=ccall,cwrap \
+    -sEXPORTED_FUNCTIONS=_bf_compile_ir,_bf_compile_cfg_dot,_bf_compile_ir_and_cfg_dot,_bf_free,_malloc,_free \
+    -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,lengthBytesUTF8 \
     -I "$ROOT/src" -I "$LLVM_WASM_PREFIX/include" \
     "${sources[@]}" \
     -Wl,--start-group "$LLVM_WASM_PREFIX"/lib/*.a -Wl,--end-group \

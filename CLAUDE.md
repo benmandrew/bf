@@ -83,7 +83,7 @@ read.c  →  ir.c  →  interp.c (bfi path)
 
 **`cfg_dot.cpp/h`** — Control-flow-graph emission, behind `bfc --emit-cfg-dot`. `emit_cfg_dot()` writes the module's CFG as Graphviz dot via LLVM's C++ `WriteGraph`. It and `optimise.cpp` are the project's C++ translation units, so the devShell builds with the wrapped-clang stdenv (see `flake.nix`).
 
-**`wasm_api.c/h`** — String-returning entry points shared by the native `bfc` and the WebAssembly build: `bf_compile_ir()` and `bf_compile_cfg_dot()` take raw bf source and return the LLVM IR / CFG dot as a heap-allocated string (freed with `bf_free`). `main_bfc.c` is a thin caller that writes the string to stdout; the browser calls the same functions compiled to wasm. Keeping this the one compile path is why `emit_cfg_dot()` returns a string rather than writing to `stdout`.
+**`wasm_api.c/h`** — String-returning entry points shared by the native `bfc` and the WebAssembly build: `bf_compile_ir()` and `bf_compile_cfg_dot()` take raw bf source and return the LLVM IR / CFG dot as a heap-allocated string (freed with `bf_free`). `bf_compile_ir_and_cfg_dot()` returns both, back to back in one allocation, from one parse and one optimisation; the web worker uses it. `main_bfc.c` is a thin caller that writes the string to stdout; the browser calls the same functions compiled to wasm. Keeping this the one compile path is why `emit_cfg_dot()` returns a string rather than writing to `stdout`.
 
 **`interp.c/h`** — Tree-walking interpreter. Execution state is held in `struct context_t` (program counter, data tape of `DATA_SIZE` = 65536 bytes, data pointer). `interp()` steps one command per call, returns 1 when the program completes, and returns -1 when a command would move the data pointer off either end of the tape. `CMD_MULTIPLY` checks every target before writing any of them, so a rejected step leaves the tape untouched.
 
@@ -115,7 +115,7 @@ FileCheck tests pipe `bfc <input.b>` output through the corresponding `.filechec
 
 - `scripts/build-wasm-deps.sh` cross-builds the LLVM libraries `bfc` links (`core, support, irreader, passes, analysis`, no target backends) into a prefix — slow, cached in CI keyed on the script.
 - `scripts/build-wasm.sh` links `ir/read/llvm/cfg_dot/optimise/wasm_api` into `web/wasm/bfc.{mjs,wasm}`, exporting the `wasm_api` surface. Needs `-fno-rtti -fno-exceptions` (LLVM is built without them) and `-Wl,--start-group`.
-- `scripts/check-wasm.sh` (`wasm_parity.mjs`) diffs both exported functions against native `bfc` over `test/res/*.b`, pinning the wasm output to the flake's LLVM. Run in the CI `wasm` job.
+- `scripts/check-wasm.sh` (`wasm_parity.mjs`) diffs all three exported compile functions against native `bfc` over `test/res/*.b`, pinning the wasm output to the flake's LLVM. Run in the CI `wasm` job.
 - `web/highlight.js` is a port of `scripts/highlight.py`; `scripts/highlight.py` stays because `scripts/cfg.sh` (the CLI CFG renderer) still uses it.
 
 ## Formal Verification and Fuzzing
