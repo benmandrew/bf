@@ -1,10 +1,19 @@
 :root {
   --bg: #414361;
   --panel: #2A2D43;
+  /* 5.27:1 on --panel. Too dark for --bg (3.72:1); use --text-dim there. */
   --muted: #94a3b8;
+  /* 6.43:1 on --bg. */
+  --text-dim: #cbd5e1;
   --accent: #FFA9E7;
   --text: #FFEBF9;
-  --mono: "Fira Code", Menlo, Monaco, monospace;
+  /* The graph's background and the IR pane's, so the two code views match.
+     Set by highlight.js's dark theme; prism.css colours the IR to match. */
+  --code-bg: #0d1117;
+  --code-border: #30363d;
+  --code-text: #c9d1d9;
+  /* Cousine is embedded below, so every pane uses the same monospace font. */
+  --mono: "Cousine", Menlo, Consolas, monospace;
 }
 
 * {
@@ -15,44 +24,63 @@ html,
 body {
   height: 100%;
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   background: var(--bg);
   color: var(--text);
 }
 
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 #topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 8px 16px;
   padding: 10px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.03);
 }
 
-#topbar .left {
+#topbar h1 {
+  margin: 0;
+  font-size: 1em;
   font-weight: 600;
 }
 
-#topbar .right {
+#topbar .about {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+#topbar .controls {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   align-items: center;
 }
 
-#topbar input[type="text"] {
-  width: 320px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  background: rgba(255, 255, 255, 0.02);
-  color: var(--text);
+.control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-dim);
 }
 
 #optToggle {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  color: var(--muted);
   cursor: pointer;
   user-select: none;
 }
@@ -62,53 +90,53 @@ body {
   accent-color: var(--accent);
 }
 
-.cfg-footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.warn {
-  margin-left: auto;
-  text-align: right;
-  font-size: 11px;
-  color: var(--accent);
-  font-weight: 400;
-}
-
-#topbar button {
+button,
+select {
+  font: inherit;
+  font-size: 13px;
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   color: var(--text);
   padding: 6px 10px;
   border-radius: 6px;
   cursor: pointer;
 }
 
-#topbar button:hover {
-  background: rgba(255, 255, 255, 0.02);
+select {
+  background: var(--panel);
+}
+
+button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 #split {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  height: calc(100% - 52px);
   gap: 10px;
   padding: 12px;
 }
 
 .pane {
-  flex: 1;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   background: var(--panel);
   border-radius: 8px;
   overflow: hidden;
   box-shadow: 0 2px 8px rgba(2, 6, 23, 0.6);
 }
 
-/* The bf source needs less room than the IR and the graph: a
-   20-40-40 split. The ratios distribute width on desktop; when the panes
-   stack on mobile the media query overrides them with heights. */
+/* The bf source needs less room than the IR and the graph: a 20-40-40
+   split. The ratios distribute width on desktop; when the panes stack on
+   mobile the media query gives them heights instead. */
 #leftPane {
   flex: 2;
 }
@@ -118,10 +146,12 @@ body {
   flex: 4;
 }
 
-.pane header {
+.pane h2 {
+  margin: 0;
   padding: 10px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+  font-size: 1em;
   font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.02);
 }
 
 #bfEditor {
@@ -135,20 +165,44 @@ body {
   background: transparent;
   border: 0;
   resize: none;
-  outline: none;
-  /* bf source has no words, and [ ] > < are soft-break points, so
-     the default wrap breaks lines early. Break at any character to fill
-     each line to the edge. */
+  /* bf source has no words, and [ ] > < are soft-break points, so the
+     default wrap breaks lines early. Break at any character to fill each
+     line to the edge. */
   word-break: break-all;
+}
+
+/* The editor, the IR and the graph fill their panes, so an outside focus
+   ring would be clipped by the pane: draw it inside. */
+#bfEditor:focus-visible,
+#irView:focus-visible,
+.cfg-view:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Override prism.css's layout: fill the pane, scroll inside it. */
+pre#irView {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  background: var(--code-bg);
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+.cfg-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
 }
 
 .cfg-view {
   flex: 1;
   overflow: hidden;
-  position: relative;
-  /* Matches highlight.py's dark graph background so the letterbox around
-     the SVG has no seam. */
-  background: #0d1117;
+  background: var(--code-bg);
   cursor: grab;
   touch-action: none;
 }
@@ -161,6 +215,27 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.cfg-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+}
+
+.cfg-tools button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px 8px;
+  background: rgba(13, 17, 23, 0.85);
+  border-color: var(--code-border);
+  color: var(--code-text);
+}
+
+.cfg-tools button:hover {
+  background: #161b22;
 }
 
 /* Graphviz positions each coloured token run at an absolute x it computes from
@@ -185,31 +260,42 @@ body {
   text-align: right;
 }
 
-@media (max-width:800px) {
-  #split {
-    flex-direction: column;
-    /* Grow with the stacked panes and let the page scroll, rather than
-       squeezing all three into one viewport height. */
+.cfg-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.warn {
+  margin-left: auto;
+  text-align: right;
+  color: var(--accent);
+}
+
+@media (max-width: 800px) {
+  /* Stack the panes and let the page scroll, rather than squeezing all three
+     into one viewport height. */
+  html,
+  body {
     height: auto;
   }
 
-  /* Stacked, the width ratios no longer apply; give each pane a usable
-     minimum height. The editor needs less than the IR and the graph. */
+  #split {
+    flex: none;
+    flex-direction: column;
+  }
+
   #leftPane {
     min-height: 12em;
   }
 
+  /* Fixed heights, so a long IR scrolls inside its pane instead of pushing
+     the graph a long way down the page. */
   #rightPane,
   #cfgPane {
-    min-height: 28em;
-  }
-
-  #topbar .right {
-    flex-wrap: wrap;
-  }
-
-  #topbar input[type="text"] {
-    width: 100%;
+    flex: none;
+    height: min(70vh, 36em);
   }
 }
 

@@ -116,6 +116,7 @@ FileCheck tests pipe `bfc <input.b>` output through the corresponding `.filechec
 - `scripts/build-wasm-deps.sh` cross-builds the LLVM libraries `bfc` links (`core, support, irreader, passes, analysis`, no target backends) into a prefix — slow, cached in CI keyed on the script.
 - `scripts/build-wasm.sh` links `ir/read/llvm/cfg_dot/optimise/wasm_api` into `web/wasm/bfc.{mjs,wasm}`, exporting the `wasm_api` surface. Needs `-fno-rtti -fno-exceptions` (LLVM is built without them) and `-Wl,--start-group`.
 - `scripts/check-wasm.sh` (`wasm_parity.mjs`) diffs all three exported compile functions against native `bfc` over `test/res/*.b`, pinning the wasm output to the flake's LLVM. Run in the CI `wasm` job.
+- The `site` target stamps a hash of the bundle into `index.html` as each asset's `?v=`, and `app.js`/`worker.js` carry it on to every URL they load, so a deploy never mixes cached files from two versions. Hosting advice (compression, `Cache-Control`) is in `web/README.md`.
 - `web/highlight.js` is a port of `scripts/highlight.py`; `scripts/highlight.py` stays because `scripts/cfg.sh` (the CLI CFG renderer) still uses it.
 
 ## Formal Verification and Fuzzing
