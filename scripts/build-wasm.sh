@@ -30,13 +30,15 @@ export LLVM_WASM_PREFIX
 mkdir -p "$WASM_OUT"
 
 # The compiler core, minus the interpreter and the CLI entry point. cfg_dot.cpp
-# is C++ and, like the LLVM libraries, is built with RTTI and exceptions off so
-# its object matches them (the native build gets this from LLVM_DEFINITIONS).
+# and optimise.cpp are C++ and, like the LLVM libraries, are built with RTTI
+# and exceptions off so their objects match them (the native build gets this
+# from LLVM_DEFINITIONS).
 sources=(
     "$ROOT/src/ir.c"
     "$ROOT/src/read.c"
     "$ROOT/src/llvm.c"
     "$ROOT/src/cfg_dot.cpp"
+    "$ROOT/src/optimise.cpp"
     "$ROOT/src/wasm_api.c"
 )
 
