@@ -1,50 +1,79 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>bf to LLVM IR</title>
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="prism.css">
+  <meta name="description" content="Compile bf to LLVM IR and see its control-flow graph, entirely in your browser: the bfc compiler runs as WebAssembly, with no server.">
+  <meta name="theme-color" content="#414361">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="bf to LLVM IR">
+  <meta property="og:description" content="Compile bf to LLVM IR and see its control-flow graph, entirely in your browser.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <!-- The site target replaces @SITE_VERSION@ with a hash of the bundle, so
+       a deploy changes every asset URL and no browser mixes cached files from
+       two versions. app.js passes the same version on to the worker. -->
+  <link rel="stylesheet" href="style.css?v=@SITE_VERSION@">
+  <link rel="stylesheet" href="prism.css?v=@SITE_VERSION@">
+  <script src="prism.js?v=@SITE_VERSION@" data-manual defer></script>
+  <script src="app.js?v=@SITE_VERSION@" defer></script>
 </head>
 
 <body>
-  <div id="topbar">
-    <div class="left">bf → LLVM IR</div>
-    <div class="right">
-      <label id="optToggle" title="Run the LLVM optimisation pipeline before emitting IR and the CFG. On by default: every pointer move carries a bounds check, and unoptimised the graph is mostly check blocks">
+  <header id="topbar">
+    <div class="intro">
+      <h1>bf → LLVM IR</h1>
+      <p class="about">Compiles <a href="https://esolangs.org/wiki/Brainfuck">bf</a> to LLVM IR in your browser, with <a href="https://github.com/benmandrew/bf">bfc</a> built to WebAssembly.</p>
+    </div>
+    <div class="controls">
+      <label class="control" for="example">Example
+        <select id="example">
+          <option value="">Choose…</option>
+          <option value="helloworld.b">Hello, world</option>
+          <option value="hi_n.b">Print “hi” n times</option>
+          <option value="fib.b">Fibonacci</option>
+          <option value="factorial.b">Factorial</option>
+          <option value="multiply.b">Multiply</option>
+          <option value="sierpinski.b">Sierpiński triangle</option>
+        </select>
+      </label>
+      <label class="control" id="optToggle" title="Run the LLVM optimisation pipeline before emitting IR and the CFG. Every pointer move carries a bounds check, so unoptimised the graph is mostly check blocks.">
         <input type="checkbox" id="optimise" checked> Optimise
       </label>
-      <button id="btnDownload">Download IR</button>
+      <button id="btnDownload" type="button" disabled>Download IR</button>
     </div>
-  </div>
+  </header>
 
   <main id="split">
-    <section class="pane" id="leftPane">
-      <header>bf</header>
-      <textarea id="bfEditor" spellcheck="false" aria-label="bf editor" placeholder="Type bf code here..."></textarea>
-      <div class="footer">Tip: press <strong>Ctrl/Cmd+Enter</strong> to compile</div>
+    <section class="pane" id="leftPane" aria-labelledby="hSource">
+      <h2 id="hSource">bf</h2>
+      <textarea id="bfEditor" spellcheck="false" autocomplete="off" aria-labelledby="hSource" aria-describedby="srcStatus" placeholder="Type bf code here…"></textarea>
+      <div class="footer" id="srcStatus"></div>
     </section>
 
-    <section class="pane" id="rightPane">
-      <header>LLVM IR</header>
-      <pre class="language-llvm" id="irView"></pre>
-      <div class="footer" id="status">Ready</div>
+    <section class="pane" id="rightPane" aria-labelledby="hIr">
+      <h2 id="hIr">LLVM IR</h2>
+      <pre class="language-llvm" id="irView" tabindex="0" aria-labelledby="hIr"></pre>
+      <div class="footer" id="status" role="status">Loading compiler…</div>
     </section>
 
-    <section class="pane" id="cfgPane">
-      <header>Control Flow Graph</header>
-      <div id="cfgView" class="cfg-view" role="img" aria-label="Control flow graph"
-           title="Drag to pan · scroll to zoom · double-click to reset"></div>
+    <section class="pane" id="cfgPane" aria-labelledby="hCfg">
+      <h2 id="hCfg">Control Flow Graph</h2>
+      <div class="cfg-wrap">
+        <div id="cfgView" class="cfg-view" tabindex="0" role="img" aria-label="Control flow graph" aria-describedby="cfgHint"></div>
+        <div class="cfg-tools" role="toolbar" aria-label="Graph view">
+          <button type="button" id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+          <button type="button" id="zoomReset" title="Reset the view">Reset</button>
+        </div>
+      </div>
       <div class="footer cfg-footer">
-        <span id="cfgStatus">Ready</span>
-        <span id="cfgWarn" class="warn" hidden>optimised — blocks merged/renamed, no longer mapped to source</span>
+        <span id="cfgStatus" role="status">Loading compiler…</span>
+        <span id="cfgHint">Drag or use the arrow keys to pan. Scroll, pinch or press + and − to zoom. Press 0 or double-click to reset.</span>
+        <span id="cfgWarn" class="warn" hidden>Optimised: blocks are merged and renamed, so they no longer map to the source.</span>
       </div>
     </section>
   </main>
-
-  <script src="app.js"></script>
-  <script src="prism.js"></script>
 </body>
 </html>

@@ -5,8 +5,8 @@
 // scale factor are chosen to reproduce the committed 3000x1640 image.
 //
 // Prerequisites:
-//   - A running instance of the web UI, e.g. `docker compose up` served at
-//     http://localhost:8080 (the default URL below).
+//   - The staged site served locally, as in web/README.md:
+//     `cd build/site && python3 -m http.server 8080` (the default URL below).
 //   - Dependencies installed once: `cd scripts && npm install` (see
 //     scripts/package.json). This pulls playwright-core only, with no
 //     bundled browser download.
@@ -33,13 +33,13 @@ const OUTPUT = process.argv[3] || 'docs/screenshot.png';
   const page = await context.newPage();
   await page.goto(URL, { waitUntil: 'networkidle' });
 
-  // The page auto-compiles the default program on load. Wait for the CFG
+  // The page loads and compiles the Hello, world example on load. Wait for the CFG
   // SVG to be inlined and both panels to report OK before capturing.
   await page.waitForSelector('#cfgView svg', { timeout: 30000 });
   await page.waitForFunction(() => {
     const s = document.getElementById('status');
     const c = document.getElementById('cfgStatus');
-    return s && c && s.textContent === 'OK' && c.textContent === 'OK';
+    return s && c && s.textContent.startsWith('OK') && c.textContent.startsWith('OK');
   }, { timeout: 30000 });
   await page.waitForTimeout(500);
 

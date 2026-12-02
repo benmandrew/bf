@@ -43,7 +43,7 @@ else()
     set(CMAKE_C_STANDARD_REQUIRED ON)
     set(CMAKE_C_EXTENSIONS ON)  # For gnu17
 
-    # cfg_dot.cpp uses the LLVM C++ API; LLVM 16+ headers require C++17.
+    # cfg_dot.cpp and optimise.cpp use the LLVM C++ API; LLVM 16+ headers require C++17.
     set(CMAKE_CXX_STANDARD 17)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -82,6 +82,7 @@ else()
         src/read.c
         src/llvm.c
         src/cfg_dot.cpp
+        src/optimise.cpp
         src/wasm_api.c
     )
 endif()

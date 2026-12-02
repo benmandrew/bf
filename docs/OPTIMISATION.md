@@ -20,6 +20,13 @@ rather than a hand-picked handful of passes. This brings *dead-store
 elimination* (DSE), *loop-invariant code motion* (LICM), induction-variable
 simplification, and *loop-idiom recognition* to bear.
 
+`src/optimise.cpp` builds that pipeline with
+`PassBuilder::buildPerModuleDefaultPipeline`, not by handing the string
+`"default<O2>"` to `LLVMRunPasses`. Parsing a pipeline string goes through the
+pass registry, which names every pass in LLVM, so the linker keeps them all.
+The direct call keeps only the passes O2 runs. The IR is byte-identical, and
+the WebAssembly build shrinks from 14.7 MB to 10.7 MB.
+
 ## The hints
 
 **A sign-extension-free pointer.** The data pointer is an `i64` index, and every

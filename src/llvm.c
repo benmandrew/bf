@@ -6,10 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <llvm-c/Transforms/PassBuilder.h>
-
 #include "common.h"
 #include "ir.h"
+#include "optimise.h"
 
 struct llvm_function {
         LLVMValueRef func;
@@ -462,19 +461,11 @@ LLVMModuleRef generate(struct program *program, bool optimise,
         LLVMBuildRet(ctx.builder, LLVMConstInt(int32_type(&ctx), 0, 0));
         LLVMDisposeBuilder(ctx.builder);
         if (optimise) {
-                LLVMPassBuilderOptionsRef opts = LLVMCreatePassBuilderOptions();
                 // The full -O2 pipeline: adds DSE, LICM, IndVarSimplify and
                 // LoopIdiomRecognize on top of the earlier hand-picked passes.
                 // bfc's output is usually compiled at clang -O0, so whatever is
                 // not folded here is not folded downstream either.
-                LLVMErrorRef err =
-                    LLVMRunPasses(ctx.module, "default<O2>", NULL, opts);
-                if (err) {
-                        char *msg = LLVMGetErrorMessage(err);
-                        fprintf(stderr, "Pass error: %s\n", msg);
-                        LLVMDisposeErrorMessage(msg);
-                }
-                LLVMDisposePassBuilderOptions(opts);
+                optimise_module(ctx.module);
         }
         return ctx.module;
 }

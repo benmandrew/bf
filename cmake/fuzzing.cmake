@@ -73,6 +73,7 @@ if(AFL_CC)
             ${CMAKE_SOURCE_DIR}/src/read.c
             ${CMAKE_SOURCE_DIR}/src/ir.c
             ${CMAKE_SOURCE_DIR}/src/llvm.c
+            ${CMAKE_SOURCE_DIR}/src/optimise.cpp
             ${CMAKE_SOURCE_DIR}/src/interp.c
             ${CMAKE_SOURCE_DIR}/test/main_fuzz.c
         )
@@ -88,6 +89,7 @@ if(AFL_CC)
                     ${CMPLOG_SOURCES}
                     ${CMPLOG_LIBDIR_FLAGS}
                     ${LLVM_LINK_FLAGS_LIST}
+                    -lstdc++
                     -o ${CMAKE_BINARY_DIR}/bfc_fuzz_cmplog
             DEPENDS ${CMPLOG_SOURCES}
             COMMENT "Building CmpLog-instrumented fuzz binary"
