@@ -117,6 +117,7 @@ FileCheck tests pipe `bfc <input.b>` output through the corresponding `.filechec
 - `scripts/build-wasm.sh` links `ir/read/llvm/cfg_dot/optimise/wasm_api` into `web/wasm/bfc.{mjs,wasm}`, exporting the `wasm_api` surface. Needs `-fno-rtti -fno-exceptions` (LLVM is built without them) and `-Wl,--start-group`.
 - `scripts/check-wasm.sh` (`wasm_parity.mjs`) diffs all three exported compile functions against native `bfc` over `test/res/*.b`, pinning the wasm output to the flake's LLVM. Run in the CI `wasm` job.
 - The `site` target stamps a hash of the bundle into `index.html` as each asset's `?v=`, and `app.js`/`worker.js` carry it on to every URL they load, so a deploy never mixes cached files from two versions. Hosting advice (compression, `Cache-Control`) is in `web/README.md`.
+- The CI `site-bundle` job (push to `main`, after every check passes) packs the `docs-html` and `site` artifacts into a tarball on the `site-bundle` GitHub release, via `scripts/site-bundle.sh`. benmandrew.com's build (`me/site`) downloads it instead of building bf, so the layout and URLs in `docs/site-bundle.md` are a contract: change them only in step with `me/site`'s `scripts/projects/bf.sh`.
 - `web/highlight.js` is a port of `scripts/highlight.py`; `scripts/highlight.py` stays because `scripts/cfg.sh` (the CLI CFG renderer) still uses it.
 
 ## Formal Verification and Fuzzing

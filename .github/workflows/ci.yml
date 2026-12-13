@@ -6,6 +6,10 @@ on:
       - main
   pull_request:
 
+# Jobs that need more ask for it themselves.
+permissions:
+  contents: read
+
 jobs:
   fmt:
     runs-on: ubuntu-latest
@@ -63,6 +67,13 @@ jobs:
         run: |
           nix develop -c cmake -B build -S .
           nix develop -c cmake --build build --target docs
+      - name: Upload documentation
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-html
+          path: build/docs/html
+          if-no-files-found: error
+          retention-days: 7
 
   test:
     strategy:
@@ -133,6 +144,53 @@ jobs:
           path: build/site
           if-no-files-found: error
           retention-days: 7
+
+  # Publish the docs and web demo that benmandrew.com embeds, as a tarball on
+  # the site-bundle release. It packs the artifacts the docs and wasm jobs
+  # uploaded, so the bundle is exactly what passed the checks. The site's
+  # build reads bundle.sha to find it; docs/site-bundle.md is the contract.
+  site-bundle:
+    name: Publish site bundle
+    needs: [fmt, lint, docs, test, wasm]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && github.repository == 'benmandrew/bf'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    # One publish at a time, and none cancelled part-way through an upload.
+    concurrency:
+      group: site-bundle
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Download documentation
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: docs-html
+          path: bundle-in/docs
+      - name: Download static site
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: site
+          path: bundle-in/site
+      - name: Pack bundle
+        id: pack
+        run: |
+          tarball=$(scripts/site-bundle.sh pack bundle-in/docs bundle-in/site bundle-out "$GITHUB_SHA")
+          echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.pack.outputs.tarball }}
+      - name: Publish bundle
+        run: scripts/site-bundle.sh publish "${{ steps.pack.outputs.tarball }}" "$GITHUB_SHA"
 
   docker:
     name: Push Docker Image (${{ matrix.image }}-${{ matrix.name }})

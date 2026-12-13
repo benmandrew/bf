@@ -13,6 +13,8 @@ $ cd build/site && nix develop -c python3 -m http.server 8080
 
 Then open [`http://localhost:8080`](http://localhost:8080). The control flow graph is themed and syntax-highlighted in the browser (`web/highlight.js`), then laid out by a vendored Graphviz compiled to WebAssembly. See [`web/README.md`](web/README.md) for the full pipeline and the MIME types a static host must set.
 
+Continuous integration (CI) publishes the built docs and demo as a tarball on the `site-bundle` release for benmandrew.com, with the layout described in [`docs/site-bundle.md`](docs/site-bundle.md).
+
 The input validation and parsing functionality is formally verified to be memory safe for inputs up to thirteen commands long. Details are in [MODELCHECKING.md](MODELCHECKING.md).
 
 ![The web demo: bf source, compiled LLVM IR, and control flow graph side by side](docs/screenshot.png)
