@@ -186,6 +186,10 @@ char cmd_type_to_char(enum cmd_type command_type) {
 char *program_to_string(struct program *program) {
         size_t program_str_len = program_str_length(program);
         char *out = malloc(program_str_len * sizeof(char) + 1);
+        if (!out) {
+                fprintf(stderr, "Memory allocation failed\n");
+                exit(1);
+        }
         size_t str_index = 0;
         for (size_t cmd_index = 0; cmd_index < program->length; cmd_index++) {
                 switch (program->cmds[cmd_index].type) {

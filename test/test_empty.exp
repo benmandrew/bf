@@ -1,0 +1,18 @@
+#!/usr/bin/expect -f
+
+log_user 0
+
+# An empty file is a valid program that prints nothing and exits 0.
+eval spawn ./build/bfi /dev/null
+expect {
+	eof {}
+	timeout {
+		puts "bfi did not exit on an empty file"
+		exit 1
+	}
+}
+set status [lindex [wait] 3]
+if {$status != 0} {
+	puts "bfi exited $status on an empty file"
+	exit 1
+}

@@ -104,7 +104,11 @@ struct ReadReturn read_file(char *fname) {
         }
         fseek(file_handle, 0, SEEK_SET);
         char *program = malloc(file_len + 1);
-        if (fread(program, file_len, 1, file_handle) == 0) {
+        if (!program) {
+                fprintf(stderr, "Memory allocation failed\n");
+                exit(1);
+        }
+        if (fread(program, 1, file_len, file_handle) != (size_t)file_len) {
                 fprintf(stderr, "Reading '%s' failed\n", fname);
                 exit(1);
         }
