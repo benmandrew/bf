@@ -49,7 +49,9 @@ and `wasm` jobs have all passed. The `wasm` job includes the *parity check* of
 WebAssembly output against native `bfc`. The publish job packs the `docs-html`
 and `site` artifacts those jobs uploaded, so the bundle holds the same files the
 checks ran on. Publishes run one at a time in the *concurrency group*
-`site-bundle`, and none is ever cancelled.
+`site-bundle`, and a running publish is never cancelled. A publish that is
+still waiting is cancelled when a newer one queues behind it, because GitHub
+keeps only one pending job per group. The newer bundle supersedes it.
 
 Each publish takes three steps in order.
 
