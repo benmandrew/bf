@@ -311,6 +311,14 @@ void multiply(struct llvm_context *ctx, struct multiply_move *moves,
         LLVMValueRef counter_ptr = get_dataptr(ctx);
         LLVMValueRef counter =
             LLVMBuildLoad2(ctx->builder, int8_type(ctx), counter_ptr, "");
+        // A loop whose counter is already zero never runs, so it must not check
+        // its targets: they may be off the tape. Every offset is zero in that
+        // case, which leaves the checks and the writes on the counter's own
+        // cell. A branch around them would say the same, but it hides the
+        // checked indices from the rest of the program and fewer checks fold.
+        LLVMValueRef runs =
+            LLVMBuildICmp(ctx->builder, LLVMIntNE, counter,
+                          LLVMConstInt(int8_type(ctx), 0, 0), "");
         // The data pointer does not move during a multiply, so load it once and
         // derive every target from it.
         LLVMValueRef dp_value =
@@ -318,8 +326,10 @@ void multiply(struct llvm_context *ctx, struct multiply_move *moves,
         assert(n_moves <= MULTIPLY_MOVES_MAX);
         LLVMValueRef target_idx[MULTIPLY_MOVES_MAX];
         for (size_t i = 0; i < n_moves; i++) {
-                LLVMValueRef offset =
-                    LLVMConstInt(index_type(ctx), (uint64_t)moves[i].offset, 1);
+                LLVMValueRef offset = LLVMBuildSelect(
+                    ctx->builder, runs,
+                    LLVMConstInt(index_type(ctx), (uint64_t)moves[i].offset, 1),
+                    LLVMConstInt(index_type(ctx), 0, 0), "");
                 target_idx[i] =
                     LLVMBuildAdd(ctx->builder, dp_value, offset, "");
         }

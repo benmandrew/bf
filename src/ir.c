@@ -275,11 +275,11 @@ char program_contains_output(struct program *program) {
         return 0;
 }
 
+// `<>` and `><` are not opposing: the first move can leave the tape, which ends
+// the program, so cancelling the pair would hide the error.
 static int are_opposing(enum cmd_type a, enum cmd_type b) {
         return (a == CMD_SIMPLE_INC && b == CMD_SIMPLE_DEC) ||
-               (a == CMD_SIMPLE_DEC && b == CMD_SIMPLE_INC) ||
-               (a == CMD_SIMPLE_RIGHT && b == CMD_SIMPLE_LEFT) ||
-               (a == CMD_SIMPLE_LEFT && b == CMD_SIMPLE_RIGHT);
+               (a == CMD_SIMPLE_DEC && b == CMD_SIMPLE_INC);
 }
 
 static enum cmd_type opposite_type(enum cmd_type t) {
@@ -288,10 +288,6 @@ static enum cmd_type opposite_type(enum cmd_type t) {
                 return CMD_SIMPLE_DEC;
         case CMD_SIMPLE_DEC:
                 return CMD_SIMPLE_INC;
-        case CMD_SIMPLE_RIGHT:
-                return CMD_SIMPLE_LEFT;
-        case CMD_SIMPLE_LEFT:
-                return CMD_SIMPLE_RIGHT;
         default:
                 return t;
         }
@@ -368,8 +364,11 @@ static void detect_clear_loops(struct program *program) {
                 if (c.type == CMD_JUMP_FORWARD && old + 2 < program->length) {
                         struct cmd body = program->cmds[old + 1];
                         struct cmd close = program->cmds[old + 2];
+                        // Cells hold 256 values, so an even step never takes an
+                        // odd cell to zero, and that loop must not be replaced.
                         if ((body.type == CMD_SIMPLE_INC ||
                              body.type == CMD_SIMPLE_DEC) &&
+                            body.value.simple_count % 2 == 1 &&
                             close.type == CMD_JUMP_BACK &&
                             c.value.jump_index == old + 2) {
                                 old_to_new[old] = new_len;
@@ -426,6 +425,10 @@ static void detect_multiply_loops(struct program *program) {
                         size_t close_idx = c.value.jump_index;
                         int valid = 1;
                         int dp_delta = 0;
+                        // How far the pointer goes each way. It can go past
+                        // every cell that changes, as in `[->+>+-<<]`.
+                        int lowest = 0;
+                        int highest = 0;
                         int deltas[2 * DELTA_RANGE + 1];
                         memset(deltas, 0, sizeof(deltas));
 
@@ -456,6 +459,10 @@ static void detect_multiply_loops(struct program *program) {
                                         valid = 0;
                                         break;
                                 }
+                                if (dp_delta < lowest)
+                                        lowest = dp_delta;
+                                if (dp_delta > highest)
+                                        highest = dp_delta;
                         }
 
                         if (valid && dp_delta == 0 &&
@@ -465,8 +472,12 @@ static void detect_multiply_loops(struct program *program) {
                                 int overflow = 0;
                                 for (int d = -DELTA_RANGE;
                                      d <= DELTA_RANGE && !overflow; d++) {
+                                        // The furthest cells are kept with a
+                                        // factor of zero, for their bounds
+                                        // checks.
                                         if (d == 0 ||
-                                            deltas[d + DELTA_RANGE] == 0)
+                                            (deltas[d + DELTA_RANGE] == 0 &&
+                                             d != lowest && d != highest))
                                                 continue;
                                         if (n_moves >= MULTIPLY_MOVES_MAX) {
                                                 overflow = 1;

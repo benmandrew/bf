@@ -86,7 +86,7 @@ $ scripts/cfg.sh -U test/res/fib.b              # unoptimised, with source-span 
 
 `bfc --emit-cfg-dot` emits the graph as Graphviz dot directly — `-i` adds `--cfg-instructions` for the instruction-level view — so the script only chains `bfc` and `dot`, theming the graph and syntax-highlighting the IR on the way through with `highlight.py`. `scripts/cfg.sh -h` lists the remaining flags, and both scripts document how the theming works and why the highlighting follows [Prism](https://prismjs.com/)'s LLVM grammar. Because `bfc` produces the dot with the same LLVM it links against, there is no separate `opt` and no version skew to guard against.
 
-`-U` turns optimisation off and switches `--label-blocks` on, and the two belong together: `simplifycfg` merges and renames blocks, so source spans only mean anything on an unoptimised graph. That graph is much bigger, since `fib.b` draws 18 bounds-check blocks rather than 5 — see [`docs/OPTIMISATION.md`](docs/OPTIMISATION.md) for what the optimiser folds away.
+`-U` turns optimisation off and switches `--label-blocks` on, and the two belong together: `simplifycfg` merges and renames blocks, so source spans only mean anything on an unoptimised graph. That graph is much bigger, since `fib.b` draws 18 bounds-check blocks rather than 4 — see [`docs/OPTIMISATION.md`](docs/OPTIMISATION.md) for what the optimiser folds away.
 
 ### Formatting and Linting
 
