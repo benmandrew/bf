@@ -1,21 +1,21 @@
 # Optimisation
 
-`bfc` emits LLVM *intermediate representation* (IR) and, with `-O`, optimises it
-in-process before printing. The generated code is deliberately shaped so the
-optimiser can do its job: the frontend states facts about the program that LLVM
-cannot otherwise recover. This document records those choices and why each one
-matters.
+`bfc` emits LLVM *intermediate representation* (IR) and optimises it in-process
+before printing, unless `-U` turns that off. The generated code is deliberately
+shaped so the optimiser can do its job: the frontend states facts about the
+program that LLVM cannot otherwise recover. This document records those choices
+and why each one matters.
 
 ## Why the frontend has to help
 
 The documented workflow compiles the emitted IR with `clang main.ll -o main`,
-which runs at `-O0`. Whatever `bfc -O` does not fold, nothing downstream folds
+which runs at `-O0`. Whatever `bfc` does not fold, nothing downstream folds
 either. Piping the output through `opt -O3` does not rescue a weak frontend
 because the missing facts — that a pointer never wraps, that an access stays in
 bounds, that a call never touches the tape — are unrecoverable once the IR omits
 them. The frontend is the only place they can be asserted.
 
-So `-O` runs the full `default<O2>` pipeline, the same one `clang -O2` uses,
+So `bfc` runs the full `default<O2>` pipeline, the same one `clang -O2` uses,
 rather than a hand-picked handful of passes. This brings *dead-store
 elimination* (DSE), *loop-invariant code motion* (LICM), induction-variable
 simplification, and *loop-idiom recognition* to bear.
@@ -30,12 +30,10 @@ the WebAssembly build shrinks from 14.7 MB to 10.7 MB.
 ## The hints
 
 **A sign-extension-free pointer.** The data pointer is an `i64` index, and every
-tape access is an `inbounds getelementptr` whose index arithmetic carries the
-`nsw` (no-signed-wrap) flag. An `i32` index forced a `sext` to `i64` on every
-access, and without `nsw` the optimiser could not prove `sext(dp + 1)` equals
-`sext(dp) + 1`. That defeated induction-variable widening and pinned the address
-computation inside the loop. With the flags, a moving pointer becomes a clean
-pointer recurrence that loop-idiom recognition can match.
+tape access is an `inbounds getelementptr`. An `i32` index forced a `sext` to
+`i64` on every access, which defeated induction-variable widening and pinned the
+address computation inside the loop. With an `i64` index, a moving pointer
+becomes a clean pointer recurrence that the loop passes can analyse.
 
 **Pure I/O with respect to the tape.** `putchar` and `getchar` are declared
 `memory(inaccessiblemem: readwrite)`. An undeclared external function must be
@@ -59,21 +57,22 @@ cannot change between writes.
 
 ## Worked examples
 
-A pointer scan lowers to a library call. The program `+[->+>+<<]>[>]<.` contains
-a `[>]` scan to the first zero cell:
+A move that cannot leave the tape loses its bounds check. The program `>>>+.`
+starts with one, and the optimiser can see that cell 3 is on the tape:
 
 ```bash
-$ printf '+[->+>+<<]>[>]<.' | bfc -O | grep strlen
-  %strlen = tail call i64 @strlen(ptr noundef nonnull dereferenceable(1) getelementptr inbounds nuw (i8, ptr @data, i64 2))
+$ printf '>>>+.' | bfc -U | grep icmp
+  %2 = icmp ult i64 %1, 65536
+$ printf '>>>+.' | bfc | grep -c icmp
+0
 ```
 
-The scalar, byte-at-a-time loop is gone, replaced by `strlen` — which the C
-library implements with vectorised code.
+A pointer scan such as `[>]` has no fixed end, so its loop keeps the check.
 
 The tape collapses to its footprint. The program `+.+.` uses one cell:
 
 ```bash
-$ printf '+.+.' | bfc -O | grep '@data'
+$ printf '+.+.' | bfc | grep 'global'
 @data.0 = internal unnamed_addr global i8 0, align 1
 ```
 
@@ -100,16 +99,17 @@ to straight-line code and so contribute no blocks. They appear inside a label as
 `[-]` and `[mul]` respectively. This rewriting is unconditional, which is why
 `helloworld.b` graphs as a single block.
 
-## The in-bounds contract
+## The bounds check
 
-These hints assume the data pointer stays within `[0, 65536)`. `bfc` emits no
-bounds checks, so moving the pointer outside the tape was already unchecked.
-`inbounds` and `nsw` let the optimiser *rely* on it: an out-of-range move is now
-undefined behaviour rather than a wild-but-executed access. Programs that respect
-the tape bounds are unaffected; this only sharpens what the compiler is entitled
-to assume.
+The data pointer stays within `[0, 65536)`, because `bfc` checks every pointer
+move. A move outside the tape branches to a shared block that returns 1, the exit
+status `bfi` gives for the same program. One unsigned comparison covers both
+ends, since a move left past zero wraps to a value near 2^64.
 
-One category of arithmetic is deliberately left un-flagged. Cell updates (`+`,
-`-`) stay wrapping `i8` operations with no `nsw`/`nuw`, because bf cells wrap
-modulo 256 by definition. Only the pointer arithmetic is promised not to
-overflow.
+The tape accesses rely on this check. `inbounds` is sound because the pointer is
+stored only once its new value is known to be in range. The moves themselves are
+plain `add` and `sub` with no `nsw`/`nuw`, since the check reads their result and
+so overflow must give a defined value.
+
+Cell updates (`+`, `-`) are also wrapping `i8` operations with no `nsw`/`nuw`,
+because bf cells wrap modulo 256 by definition.
