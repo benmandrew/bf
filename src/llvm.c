@@ -15,20 +15,30 @@ struct llvm_function {
         LLVMTypeRef type;
 };
 
-#define JUMP_STACK_MAX_SIZE (128)
-
 struct entry_exit_pair {
         LLVMBasicBlockRef entry;
         LLVMBasicBlockRef exit;
 };
 
 struct llvm_jump_stack {
-        struct entry_exit_pair stack[JUMP_STACK_MAX_SIZE];
+        struct entry_exit_pair *stack;
+        size_t capacity;
         size_t head;
 };
 
-static struct llvm_jump_stack jump_stack_new() {
+/// A stack with room for every command in the program to open a loop. The
+/// caller frees `stack`.
+static struct llvm_jump_stack jump_stack_new(size_t program_length) {
+        size_t capacity = program_length + 1;
+        struct entry_exit_pair *stack =
+            malloc(capacity * sizeof(struct entry_exit_pair));
+        if (!stack) {
+                fprintf(stderr, "Memory allocation failed\n");
+                exit(1);
+        }
         return (struct llvm_jump_stack){
+            .stack = stack,
+            .capacity = capacity,
             .head = 0,
         };
 }
@@ -36,7 +46,7 @@ static struct llvm_jump_stack jump_stack_new() {
 static void jump_stack_push(struct llvm_jump_stack *jump_stack,
                             LLVMBasicBlockRef entry_block,
                             LLVMBasicBlockRef exit_block) {
-        assert(jump_stack->head < JUMP_STACK_MAX_SIZE - 1);
+        assert(jump_stack->head < jump_stack->capacity);
         jump_stack->stack[jump_stack->head].entry = entry_block;
         jump_stack->stack[jump_stack->head].exit = exit_block;
         jump_stack->head++;
@@ -153,7 +163,7 @@ struct llvm_context create_module_preamble(struct program *program,
         // whole-module passes reason about it (and shrink it to the cells the
         // program actually uses).
         LLVMSetLinkage(ctx.data, LLVMPrivateLinkage);
-        ctx.js = jump_stack_new();
+        ctx.js = jump_stack_new(program->length);
         return ctx;
 }
 
@@ -460,6 +470,7 @@ LLVMModuleRef generate(struct program *program, bool optimise,
         finish_block(&ctx, program, program->length);
         LLVMBuildRet(ctx.builder, LLVMConstInt(int32_type(&ctx), 0, 0));
         LLVMDisposeBuilder(ctx.builder);
+        free(ctx.js.stack);
         if (optimise) {
                 // The full -O2 pipeline: adds DSE, LICM, IndVarSimplify and
                 // LoopIdiomRecognize on top of the earlier hand-picked passes.

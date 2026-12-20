@@ -120,3 +120,38 @@ struct ReadReturn read_file(char *fname) {
         }
         return result;
 }
+
+struct ReadReturn read_stream(FILE *stream) {
+        size_t capacity = 8192;
+        size_t length = 0;
+        char *program = malloc(capacity);
+        while (program) {
+                // Always leave room for the terminator.
+                length +=
+                    fread(program + length, 1, capacity - length - 1, stream);
+                if (length < capacity - 1)
+                        break;
+                capacity *= 2;
+                char *grown = realloc(program, capacity);
+                if (!grown)
+                        free(program);
+                program = grown;
+        }
+        if (!program) {
+                fprintf(stderr, "Memory allocation failed\n");
+                exit(1);
+        }
+        if (ferror(stream)) {
+                free(program);
+                return (struct ReadReturn){.type = ERROR,
+                                           .value.error.message =
+                                               "Reading the program failed"};
+        }
+        program[length] = '\0';
+        clean_whitespace(program);
+        struct ReadReturn result = validate(program, strlen(program));
+        if (result.type == ERROR) {
+                free(program);
+        }
+        return result;
+}
