@@ -86,7 +86,7 @@ reloaded between the two `putchar` calls.
 `scripts/cfg.sh` renders, and the graph makes the effect of these passes visible
 block by block. Optimisation is on by default. Every pointer move carries a
 bounds check against the ends of the tape, so an unoptimised graph is mostly
-check blocks — `fib.b` graphs as 18 of them rather than 5, and `helloworld.b` as
+check blocks — `fib.b` graphs as 18 of them rather than 4, and `helloworld.b` as
 18 rather than 1. The pipeline folds away the ones it can prove redundant.
 
 `-U` turns optimisation off and switches `--label-blocks` on, which is the

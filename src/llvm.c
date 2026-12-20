@@ -15,20 +15,30 @@ struct llvm_function {
         LLVMTypeRef type;
 };
 
-#define JUMP_STACK_MAX_SIZE (128)
-
 struct entry_exit_pair {
         LLVMBasicBlockRef entry;
         LLVMBasicBlockRef exit;
 };
 
 struct llvm_jump_stack {
-        struct entry_exit_pair stack[JUMP_STACK_MAX_SIZE];
+        struct entry_exit_pair *stack;
+        size_t capacity;
         size_t head;
 };
 
-static struct llvm_jump_stack jump_stack_new() {
+/// A stack with room for every command in the program to open a loop. The
+/// caller frees `stack`.
+static struct llvm_jump_stack jump_stack_new(size_t program_length) {
+        size_t capacity = program_length + 1;
+        struct entry_exit_pair *stack =
+            malloc(capacity * sizeof(struct entry_exit_pair));
+        if (!stack) {
+                fprintf(stderr, "Memory allocation failed\n");
+                exit(1);
+        }
         return (struct llvm_jump_stack){
+            .stack = stack,
+            .capacity = capacity,
             .head = 0,
         };
 }
@@ -36,7 +46,7 @@ static struct llvm_jump_stack jump_stack_new() {
 static void jump_stack_push(struct llvm_jump_stack *jump_stack,
                             LLVMBasicBlockRef entry_block,
                             LLVMBasicBlockRef exit_block) {
-        assert(jump_stack->head < JUMP_STACK_MAX_SIZE - 1);
+        assert(jump_stack->head < jump_stack->capacity);
         jump_stack->stack[jump_stack->head].entry = entry_block;
         jump_stack->stack[jump_stack->head].exit = exit_block;
         jump_stack->head++;
@@ -153,7 +163,7 @@ struct llvm_context create_module_preamble(struct program *program,
         // whole-module passes reason about it (and shrink it to the cells the
         // program actually uses).
         LLVMSetLinkage(ctx.data, LLVMPrivateLinkage);
-        ctx.js = jump_stack_new();
+        ctx.js = jump_stack_new(program->length);
         return ctx;
 }
 
@@ -301,6 +311,14 @@ void multiply(struct llvm_context *ctx, struct multiply_move *moves,
         LLVMValueRef counter_ptr = get_dataptr(ctx);
         LLVMValueRef counter =
             LLVMBuildLoad2(ctx->builder, int8_type(ctx), counter_ptr, "");
+        // A loop whose counter is already zero never runs, so it must not check
+        // its targets: they may be off the tape. Every offset is zero in that
+        // case, which leaves the checks and the writes on the counter's own
+        // cell. A branch around them would say the same, but it hides the
+        // checked indices from the rest of the program and fewer checks fold.
+        LLVMValueRef runs =
+            LLVMBuildICmp(ctx->builder, LLVMIntNE, counter,
+                          LLVMConstInt(int8_type(ctx), 0, 0), "");
         // The data pointer does not move during a multiply, so load it once and
         // derive every target from it.
         LLVMValueRef dp_value =
@@ -308,8 +326,10 @@ void multiply(struct llvm_context *ctx, struct multiply_move *moves,
         assert(n_moves <= MULTIPLY_MOVES_MAX);
         LLVMValueRef target_idx[MULTIPLY_MOVES_MAX];
         for (size_t i = 0; i < n_moves; i++) {
-                LLVMValueRef offset =
-                    LLVMConstInt(index_type(ctx), (uint64_t)moves[i].offset, 1);
+                LLVMValueRef offset = LLVMBuildSelect(
+                    ctx->builder, runs,
+                    LLVMConstInt(index_type(ctx), (uint64_t)moves[i].offset, 1),
+                    LLVMConstInt(index_type(ctx), 0, 0), "");
                 target_idx[i] =
                     LLVMBuildAdd(ctx->builder, dp_value, offset, "");
         }
@@ -460,6 +480,7 @@ LLVMModuleRef generate(struct program *program, bool optimise,
         finish_block(&ctx, program, program->length);
         LLVMBuildRet(ctx.builder, LLVMConstInt(int32_type(&ctx), 0, 0));
         LLVMDisposeBuilder(ctx.builder);
+        free(ctx.js.stack);
         if (optimise) {
                 // The full -O2 pipeline: adds DSE, LICM, IndVarSimplify and
                 // LoopIdiomRecognize on top of the earlier hand-picked passes.

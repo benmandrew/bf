@@ -182,6 +182,10 @@ int interp(struct context_t *ctx, int out_fd, int in_fd, bool byte_output) {
                 ctx->data[ctx->dp] = 0;
                 break;
         case CMD_MULTIPLY:
+                // A loop whose counter is already zero never runs, so it cannot
+                // leave the tape either.
+                if (ctx->data[ctx->dp] == 0)
+                        break;
                 // Check every target before writing any of them, so an
                 // out-of-bounds move leaves the tape untouched, as the simple
                 // moves above do.

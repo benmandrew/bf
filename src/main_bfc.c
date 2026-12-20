@@ -64,14 +64,13 @@ int parse_options(int argc, char **argv, bool *optimise, bool *label_blocks,
                 }
         }
         if (optind >= argc) {
-                *program = malloc(8192);
-                ssize_t result = read(STDIN_FILENO, *program, 8192);
-                if (result == -1) {
-                        fprintf(stderr, "Error reading from stdin\n");
+                struct ReadReturn read_result = read_stream(stdin);
+                if (read_result.type == ERROR) {
+                        fprintf(stderr, "Error: %s\n",
+                                read_result.value.error.message);
                         return 1;
                 }
-                (*program)[result] = '\0';
-                clean_whitespace(*program);
+                *program = read_result.value.program_str;
                 return 0;
         }
         if (optind + 1 < argc) {

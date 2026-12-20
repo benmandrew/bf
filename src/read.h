@@ -1,6 +1,7 @@
 #ifndef READ_H
 #define READ_H
 
+#include <stdio.h>
 #include <stdlib.h>
 
 /// Validation error payload returned by file/parse helpers.
@@ -40,6 +41,12 @@ void clean_whitespace(char *source_str);
 /// @param fname Path to the source file.
 /// @return Tagged result containing normalized source or an error.
 struct ReadReturn read_file(char *fname);
+
+/// Read a stream to its end, drop everything that is not a command, and check
+/// that the brackets match.
+/// @param stream Open stream, such as stdin.
+/// @return Tagged result containing normalized source or an error.
+struct ReadReturn read_stream(FILE *stream);
 
 /// Validate and normalize a raw program buffer before parsing it.
 /// @param program Mutable source buffer.

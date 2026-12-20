@@ -38,12 +38,16 @@
 
 ; CMD_MULTIPLY {offset=-1, factor=1}: load the counter (cell[1]), check the
 ; target index, then cell[0] += counter * 1 and zero cell[1]. The check
-; precedes every write, so an out-of-range move leaves the tape untouched.
+; precedes every write, so an out-of-range move leaves the tape untouched. A
+; zero counter means the loop would not have run, so the offset is zero too and
+; nothing off the tape is checked.
 ; CHECK: %[[DP3:.*]] = load i64, ptr %dp
 ; CHECK: %[[CPTR:.*]] = getelementptr inbounds [65536 x i8], ptr @data, i64 0, i64 %[[DP3]]
 ; CHECK: %[[COUNTER:.*]] = load i8, ptr %[[CPTR]], align 1
+; CHECK: %[[RUNS:.*]] = icmp ne i8 %[[COUNTER]], 0
 ; CHECK: %[[DP4:.*]] = load i64, ptr %dp
-; CHECK: %[[TIDX:.*]] = add i64 %[[DP4]], -1
+; CHECK: %[[OFFSET:.*]] = select i1 %[[RUNS]], i64 -1, i64 0
+; CHECK: %[[TIDX:.*]] = add i64 %[[DP4]], %[[OFFSET]]
 ; CHECK: %[[OK2:.*]] = icmp ult i64 %[[TIDX]], 65536
 ; CHECK: br i1 %[[OK2]], label %tape.inbounds1, label %tape.oob
 
